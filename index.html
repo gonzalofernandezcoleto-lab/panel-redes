@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de redes</title>
+<style>
+  :root { --fondo:#0f1115; --carta:#171a21; --texto:#eceef3; --suave:#8d93a3; --borde:#262a35; --acento:#7c5cff; --yt:#ff4d4d; --tt:#25f4ee; --ig:#ff5fa2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fondo); color:var(--texto); }
+  header { display:flex; align-items:center; gap:10px; padding:16px 20px; border-bottom:1px solid var(--borde); flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0 auto 0 0; }
+  main { max-width:1100px; margin:auto; padding:20px; }
+  .b { border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; background:var(--acento); color:#fff; }
+  .sec { background:#232736; color:var(--texto); }
+  select, input { padding:7px 10px; border:1px solid var(--borde); border-radius:8px; font:inherit; background:#11141a; color:inherit; }
+  .redes { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:16px; }
+  @media (max-width:800px){ .redes { grid-template-columns:1fr; } }
+  .red { background:var(--carta); border:1px solid var(--borde); border-radius:14px; padding:16px; border-top:3px solid var(--c); }
+  .red h2 { margin:0 0 10px; font-size:16px; display:flex; justify-content:space-between; }
+  .red .nums { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .red .nums span { color:var(--suave); font-size:12px; font-weight:600; display:block; }
+  .red .nums b { font-size:24px; font-variant-numeric:tabular-nums; }
+  .var { font-size:12px; font-weight:700; } .sube { color:#3ddc84; } .baja { color:#ff6b6b; }
+  .carta { background:var(--carta); border:1px solid var(--borde); border-radius:14px; padding:16px; margin-bottom:16px; }
+  .carta h2 { margin:0 0 10px; font-size:16px; }
+  canvas { width:100%; display:block; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px 6px; border-bottom:1px solid var(--borde); text-align:left; font-size:14px; }
+  th { color:var(--suave); font-size:12px; text-transform:uppercase; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .etq { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; background:var(--c); }
+  .vacio { color:var(--suave); text-align:center; padding:26px; }
+  dialog { background:var(--carta); color:var(--texto); border:1px solid var(--borde); border-radius:14px; width:min(680px,94vw); padding:20px; }
+  dialog::backdrop { background:#000a; }
+  label { display:block; font-size:13px; color:var(--suave); font-weight:600; margin:10px 0 4px; }
+  .g4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; } .g4 select, .g4 input { width:100%; }
+  .ayuda { color:var(--suave); font-size:13px; }
+  .consejo { background:#1c1830; border:1px solid #362c66; border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 Panel de redes</h1>
+  <select id="rango"><option value="7">Últimos 7 días</option><option value="28" selected>Últimos 28 días</option><option value="90">Últimos 90 días</option><option value="365">Último año</option></select>
+  <button class="b" id="abrirImport">+ Importar datos</button>
+  <button class="b sec" id="abrirManual">+ Apuntar a mano</button>
+</header>
+<main>
+  <div class="redes" id="redes"></div>
+  <div class="carta"><h2>Visualizaciones por día</h2><canvas id="graf" height="280"></canvas></div>
+  <div class="carta"><h2>💡 Qué está funcionando</h2><div id="consejos"></div></div>
+  <div class="carta"><h2>Tus mejores vídeos</h2><div id="top"></div></div>
+  <p class="ayuda" style="text-align:center">Los datos se guardan solo en este navegador. <a href="#" id="backup" style="color:var(--acento)">Descargar copia</a> · <label style="display:inline;color:var(--acento);cursor:pointer">Restaurar<input type="file" id="restore" accept=".json" hidden></label> · <a href="#" id="borrar" style="color:var(--suave)">Borrar todo</a></p>
+</main>
+
+<dialog id="dImport">
+  <h2 style="margin-top:0">Importar datos</h2>
+  <p class="ayuda">Exporta el CSV desde cada red y súbelo aquí. Detecto las columnas solo, pero puedes cambiarlas.<br>
+    <b>YouTube:</b> Studio → Analytics → Ver más → Exportar (CSV) · <b>TikTok:</b> Studio → Analíticas → Descargar datos · <b>Instagram:</b> Meta Business Suite → Estadísticas → Exportar</p>
+  <div class="g4">
+    <div><label>Red</label><select id="i-red"><option value="yt">YouTube</option><option value="tt">TikTok</option><option value="ig">Instagram</option></select></div>
+    <div style="grid-column:span 3"><label>Archivo CSV</label><input type="file" id="i-archivo" accept=".csv,.txt" style="width:100%"></div>
+  </div>
+  <div id="i-mapeo" hidden>
+    <p class="ayuda" id="i-tipo"></p>
+    <div class="g4">
+      <div><label>Fecha</label><select id="i-fecha"></select></div>
+      <div><label>Título del vídeo</label><select id="i-titulo"></select></div>
+      <div><label>Visualizaciones</label><select id="i-vistas"></select></div>
+      <div><label>Seguidores nuevos</label><select id="i-segs"></select></div>
+      <div><label>Me gusta</label><select id="i-likes"></select></div>
+      <div><label>Comentarios</label><select id="i-coms"></select></div>
+    </div>
+    <p class="ayuda" id="i-prev"></p>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="b sec" onclick="dImport.close()">Cancelar</button><button class="b" id="i-ok" disabled>Importar</button></div>
+</dialog>
+
+<dialog id="dManual">
+  <h2 style="margin-top:0">Apuntar a mano</h2>
+  <p class="ayuda">Para cuando no puedas exportar: apunta los números de un día o de un vídeo.</p>
+  <div class="g4">
+    <div><label>Red</label><select id="m-red"><option value="yt">YouTube</option><option value="tt">TikTok</option><option value="ig">Instagram</option></select></div>
+    <div><label>Fecha</label><input type="date" id="m-fecha"></div>
+    <div style="grid-column:span 2"><label>Vídeo (opcional)</label><input id="m-titulo" placeholder="Cómo funciona un helicóptero"></div>
+    <div><label>Visualizaciones</label><input type="number" id="m-vistas" min="0"></div>
+    <div><label>Seguidores nuevos</label><input type="number" id="m-segs"></div>
+    <div><label>Me gusta</label><input type="number" id="m-likes" min="0"></div>
+    <div><label>Comentarios</label><input type="number" id="m-coms" min="0"></div>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="b sec" onclick="dManual.close()">Cancelar</button><button class="b" id="m-ok">Guardar</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const REDES = { yt: { nombre: 'YouTube', color: '#ff4d4d' }, tt: { nombre: 'TikTok', color: '#25f4ee' }, ig: { nombre: 'Instagram', color: '#ff5fa2' } };
+const CLAVE = 'panel-redes-v1';
+// registros: { red, fecha, titulo, vistas, segs, likes, coms }. Con título = dato de un vídeo; sin título = dato diario del canal.
+let db = { regs: [] };
+try { db = Object.assign(db, JSON.parse(localStorage.getItem(CLAVE) || '{}')); } catch (e) {}
+const guardar = () => localStorage.setItem(CLAVE, JSON.stringify(db));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' M' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.', ',') + ' mil' : Math.round(n).toLocaleString('es-ES');
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// ---------- panel ----------
+function periodo(dias, atras = 0) {
+  const fin = new Date(); fin.setDate(fin.getDate() - atras * dias); const ini = new Date(fin); ini.setDate(ini.getDate() - dias + 1);
+  return [iso(ini), iso(fin)];
+}
+// si una red tiene datos diarios del canal se usan esos; si no, la suma de los vídeos publicados en el periodo
+function totales(red, [a, b]) {
+  const rs = db.regs.filter(r => r.red === red && r.fecha >= a && r.fecha <= b);
+  const diarios = rs.filter(r => !r.titulo), base = diarios.length ? diarios : rs;
+  return ['vistas', 'segs', 'likes', 'coms'].reduce((o, k) => (o[k] = base.reduce((s, r) => s + (r[k] || 0), 0), o), {});
+}
+function variacion(act, ant) {
+  if (!ant) return '';
+  const p = Math.round((act - ant) / Math.abs(ant) * 100);
+  return `<span class="var ${p >= 0 ? 'sube' : 'baja'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)} %</span>`;
+}
+function pintar() {
+  const dias = +$('rango').value, p = periodo(dias), pa = periodo(dias, 1);
+  $('redes').innerHTML = Object.entries(REDES).map(([k, r]) => {
+    const t = totales(k, p), ta = totales(k, pa), hay = db.regs.some(x => x.red === k);
+    const eng = t.vistas && t.likes + t.coms ? ((t.likes + t.coms) / t.vistas * 100).toFixed(1).replace('.', ',') + ' %' : '—';
+    return `<div class="red" style="--c:${r.color}"><h2>${r.nombre} ${hay ? '' : '<small style="color:var(--suave);font-weight:400">sin datos</small>'}</h2>
+      <div class="nums"><div><span>Visualizaciones</span><b>${num(t.vistas)}</b> ${variacion(t.vistas, ta.vistas)}</div>
+      <div><span>Seguidores nuevos</span><b>${t.segs >= 0 ? '+' : ''}${num(t.segs)}</b> ${variacion(t.segs, ta.segs)}</div>
+      <div><span>Me gusta</span><b>${num(t.likes)}</b></div><div><span>Interacción</span><b>${eng}</b></div></div></div>`;
+  }).join('');
+  grafico(p);
+  // top vídeos
+  const vids = {};
+  db.regs.filter(r => r.titulo && r.fecha >= p[0] && r.fecha <= p[1]).forEach(r => {
+    const k = r.red + '|' + r.titulo, v = vids[k] = vids[k] || { red: r.red, titulo: r.titulo, fecha: r.fecha, vistas: 0, likes: 0, coms: 0, segs: 0 };
+    ['vistas', 'likes', 'coms', 'segs'].forEach(x => v[x] += r[x] || 0); if (r.fecha < v.fecha) v.fecha = r.fecha;
+  });
+  const top = Object.values(vids).sort((a, b) => b.vistas - a.vistas);
+  $('top').innerHTML = top.length ? `<table><thead><tr><th>Vídeo</th><th>Publicado</th><th class="n">Visualizaciones</th><th class="n">Me gusta</th><th class="n">Interacción</th></tr></thead><tbody>${
+    top.slice(0, 10).map(v => `<tr><td><span class="etq" style="--c:${REDES[v.red].color}"></span>${esc(v.titulo)}</td><td>${v.fecha.split('-').reverse().join('/')}</td><td class="n">${num(v.vistas)}</td><td class="n">${num(v.likes)}</td><td class="n">${v.vistas && v.likes + v.coms ? ((v.likes + v.coms) / v.vistas * 100).toFixed(1).replace('.', ',') + ' %' : '—'}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="vacio">Importa un CSV con datos por vídeo (o apunta alguno a mano) para ver aquí tus mejores vídeos.</div>';
+  consejos(top, p);
+}
+function consejos(top, p) {
+  const c = [];
+  if (top.length >= 3) {
+    const media = top.reduce((s, v) => s + v.vistas, 0) / top.length, mejor = top[0];
+    if (mejor.vistas > media * 1.8) c.push(`🔥 <b>"${esc(mejor.titulo)}"</b> tiene ${(mejor.vistas / media).toFixed(1).replace('.', ',')} veces más visualizaciones que tu media. Haz más vídeos de ese tema o una segunda parte.`);
+    const eng = top.filter(v => v.vistas > 50).sort((a, b) => (b.likes + b.coms) / b.vistas - (a.likes + a.coms) / a.vistas)[0];
+    if (eng && eng !== mejor) c.push(`💬 <b>"${esc(eng.titulo)}"</b> es el que más engancha (más interacción por visualización). Mira qué tiene su gancho de los primeros segundos.`);
+  }
+  const dias = {}, nombres = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  top.forEach(v => { const d = new Date(v.fecha + 'T12:00').getDay(); (dias[d] = dias[d] || []).push(v.vistas); });
+  const md = Object.entries(dias).filter(([, a]) => a.length >= 2).map(([d, a]) => [d, a.reduce((s, x) => s + x, 0) / a.length]).sort((a, b) => b[1] - a[1]);
+  if (md.length >= 2) c.push(`📅 Tus vídeos publicados en <b>${nombres[md[0][0]]}</b> tienen de media ${num(md[0][1])} visualizaciones, más que el resto de días.`);
+  const redes = Object.keys(REDES).map(k => [k, totales(k, p).vistas]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  if (redes.length >= 2) c.push(`📈 <b>${REDES[redes[0][0]].nombre}</b> te trae más visualizaciones (${num(redes[0][1])}). Si tienes poco tiempo, prioriza esa red.`);
+  $('consejos').innerHTML = c.length ? c.map(x => `<div class="consejo">${x}</div>`).join('') : '<div class="vacio">Con más datos (al menos 3 vídeos) te diré qué temas y días funcionan mejor.</div>';
+}
+function grafico([a, b]) {
+  const cv = $('graf'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = 280; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const fechas = []; for (let d = new Date(a + 'T12:00'); iso(d) <= b; d.setDate(d.getDate() + 1)) fechas.push(iso(d));
+  const series = Object.keys(REDES).map(k => {
+    const rs = db.regs.filter(r => r.red === k && r.fecha >= a && r.fecha <= b), diarios = rs.filter(r => !r.titulo), base = diarios.length ? diarios : rs;
+    const m = {}; base.forEach(r => m[r.fecha] = (m[r.fecha] || 0) + (r.vistas || 0)); return [k, fechas.map(f => m[f] || 0)];
+  }).filter(([, v]) => v.some(Boolean));
+  g.fillStyle = '#8d93a3'; g.font = '12px system-ui';
+  if (!series.length) { g.textAlign = 'center'; g.fillText('Sin datos en este periodo', W / 2, H / 2); return; }
+  const max = Math.max(...series.flatMap(([, v]) => v)) * 1.1 || 1, L = 50, base = H - 26, alto = base - 10, paso = (W - L - 10) / Math.max(1, fechas.length - 1);
+  g.strokeStyle = '#262a35'; g.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) { const y = base - alto * i / 4; g.beginPath(); g.moveTo(L, y); g.lineTo(W, y); g.stroke(); g.fillText(num(max * i / 4), L - 6, y + 4); }
+  g.textAlign = 'center'; const cada = Math.ceil(fechas.length / 8);
+  fechas.forEach((f, i) => { if (i % cada === 0) g.fillText(f.slice(8) + '/' + f.slice(5, 7), L + paso * i, H - 6); });
+  series.forEach(([k, v]) => {
+    g.strokeStyle = REDES[k].color; g.lineWidth = 2.2; g.beginPath();
+    v.forEach((y, i) => { const x = L + paso * i, yy = base - y / max * alto; i ? g.lineTo(x, yy) : g.moveTo(x, yy); }); g.stroke();
+  });
+  g.textAlign = 'left'; g.lineWidth = 1;
+  series.forEach(([k], i) => { g.fillStyle = REDES[k].color; g.fillRect(L + 10 + i * 100, 6, 10, 10); g.fillStyle = '#eceef3'; g.fillText(REDES[k].nombre, L + 26 + i * 100, 15); });
+}
+$('rango').onchange = pintar; addEventListener('resize', pintar);
+
+// ---------- importar CSV ----------
+let filas = [], cab = [];
+function parseCSV(txt) {
+  txt = txt.replace(/^\ufeff/, ''); const primera = txt.split(/\r?\n/)[0];
+  const sep = [',', ';', '\t'].sort((a, b) => primera.split(b).length - primera.split(a).length)[0];
+  const out = []; let f = [], c = '', q = false;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (q) { if (ch === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { f.push(c.trim()); c = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && txt[i + 1] === '\n') i++; f.push(c.trim()); if (f.some(Boolean)) out.push(f); f = []; c = ''; }
+    else c += ch;
+  }
+  f.push(c.trim()); if (f.some(Boolean)) out.push(f); return out;
+}
+const numero = s => { s = String(s ?? '').replace(/[\s%]/g, ''); if (!s || s === '-') return 0; if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, ''); else s = s.replace(',', '.'); return parseFloat(s) || 0; };
+function fecha(s) {
+  s = String(s).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+  const MES = { ene: 1, jan: 1, feb: 2, mar: 3, abr: 4, apr: 4, may: 5, jun: 6, jul: 7, ago: 8, aug: 8, sep: 9, oct: 10, nov: 11, dic: 12, dec: 12 };
+  if ((m = norm(s).match(/([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})/))) return `${m[3]}-${String(MES[m[1]] || 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`;   // "Dec 5, 2026"
+  if ((m = norm(s).match(/(\d{1,2}) (?:de )?([a-z]{3})[a-z]*\.? (?:de )?(\d{4})/))) return `${m[3]}-${String(MES[m[2]] || 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;  // "5 dic 2026"
+  return null;
+}
+$('abrirImport').onclick = () => { $('i-mapeo').hidden = true; $('i-ok').disabled = true; $('i-archivo').value = ''; dImport.showModal(); };
+$('i-archivo').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const todas = parseCSV(await f.text());
+  const ini = todas.findIndex(r => r.length >= 2 && r.some(c => /fecha|date|fecha de publicacion|title|titulo|video|contenido|vistas|views|visualizaciones|reproducciones/.test(norm(c))));
+  cab = todas[Math.max(0, ini)]; filas = todas.slice(Math.max(0, ini) + 1).filter(r => !/^total/i.test(r[0] || ''));
+  const opts = '<option value="-1">— no hay —</option>' + cab.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('');
+  const busca = re => cab.findIndex(c => re.test(norm(c)));
+  const pon = (id, re) => { $(id).innerHTML = opts; $(id).value = busca(re); };
+  pon('i-fecha', /^(fecha|date|dia|day)|hora de publicacion|publish time|fecha de publicacion|video publish/);
+  pon('i-titulo', /titulo|title|descripcion|description|contenido|video title|caption/);
+  pon('i-vistas', /^(vistas|views|visualizaciones|reproducciones|video views|impresiones)|^visualizaciones|plays/);
+  pon('i-segs', /suscriptores|subscribers|seguidores|followers|follows/);
+  pon('i-likes', /me gusta|likes|^like/);
+  pon('i-coms', /comentarios|comments/);
+  $('i-tipo').textContent = `${filas.length} filas encontradas.`;
+  $('i-mapeo').hidden = false; $('i-ok').disabled = false; vista();
+};
+['i-fecha', 'i-titulo', 'i-vistas', 'i-segs', 'i-likes', 'i-coms'].forEach(id => $(id).onchange = vista);
+function convertir() {
+  const ix = id => +$(id).value, red = $('i-red').value, hoy = iso(new Date());
+  return filas.map(r => {
+    const g = id => ix(id) >= 0 ? r[ix(id)] : '';
+    return { red, fecha: fecha(g('i-fecha')) || hoy, titulo: g('i-titulo').slice(0, 120), vistas: numero(g('i-vistas')), segs: numero(g('i-segs')), likes: numero(g('i-likes')), coms: numero(g('i-coms')) };
+  }).filter(r => r.vistas || r.segs || r.likes);
+}
+function vista() {
+  const rs = convertir(); const sinFecha = +$('i-fecha').value < 0;
+  $('i-prev').innerHTML = `${rs.length} filas válidas${rs[0] ? ` · ejemplo: ${rs[0].fecha} · ${esc(rs[0].titulo || '(dato diario del canal)')} · ${num(rs[0].vistas)} visualizaciones` : ''}${sinFecha ? '<br>⚠️ Sin columna de fecha: se usará la de hoy.' : ''}`;
+}
+$('i-ok').onclick = () => {
+  const nuevos = convertir(), red = $('i-red').value;
+  // reimportar el mismo periodo sustituye los datos antiguos de esa red (no duplica)
+  const clave = r => `${r.red}|${r.fecha}|${r.titulo}`, ks = new Set(nuevos.map(clave));
+  db.regs = db.regs.filter(r => !ks.has(clave(r))).concat(nuevos); guardar(); dImport.close(); pintar();
+  alert(`Importados ${nuevos.length} registros de ${REDES[red].nombre}.`);
+};
+
+// ---------- a mano ----------
+$('abrirManual').onclick = () => { $('m-fecha').value = iso(new Date()); dManual.showModal(); };
+$('m-ok').onclick = () => {
+  const r = { red: $('m-red').value, fecha: $('m-fecha').value, titulo: $('m-titulo').value.trim(), vistas: +$('m-vistas').value || 0, segs: +$('m-segs').value || 0, likes: +$('m-likes').value || 0, coms: +$('m-coms').value || 0 };
+  if (!r.fecha || !(r.vistas || r.segs || r.likes)) return alert('Pon la fecha y al menos un número.');
+  db.regs.push(r); guardar(); dManual.close(); ['m-titulo', 'm-vistas', 'm-segs', 'm-likes', 'm-coms'].forEach(id => $(id).value = ''); pintar();
+};
+
+// ---------- copia ----------
+$('backup').onclick = e => { e.preventDefault(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' })); a.download = 'panel-redes.json'; a.click(); };
+$('restore').onchange = async e => { try { const d = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(d.regs)) throw 0; db = d; guardar(); pintar(); } catch { alert('Archivo no válido.'); } };
+$('borrar').onclick = e => { e.preventDefault(); if (confirm('¿Borrar todos los datos del panel?')) { db = { regs: [] }; guardar(); pintar(); } };
+pintar();
+</script>
+</body>
+</html>
